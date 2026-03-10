@@ -1,0 +1,104 @@
+replicaCount: 1
+
+image:
+  repository: quay.io/keycloak/keycloak
+  tag: "26.1.0"
+  pullPolicy: IfNotPresent
+
+# start-dev: embedded H2, no TLS required (local only)
+# start: production mode, requires external DB and hostname config
+# start --optimized: pre-built image with baked-in config, fastest startup
+command: start-dev
+
+auth:
+  adminUser: admin
+  adminPassword: admin
+  # Set to name of an existing secret to avoid storing credentials in Git.
+  # Secret must have keys: admin-username, admin-password
+  existingSecret: ""
+
+database:
+  enabled: false
+  vendor: postgres
+  host: ""
+  port: 5432
+  name: keycloak
+  # existingSecret must have keys: db-username, db-password
+  existingSecret: ""
+
+hostname:
+  # KC_HOSTNAME — public-facing hostname
+  hostname: ""
+  # KC_HOSTNAME_ADMIN — admin console hostname (defaults to hostname if unset)
+  hostnameAdmin: ""
+  strict: false
+  strictBackchannel: false
+
+http:
+  enabled: true
+  port: 8080
+
+https:
+  enabled: false
+  port: 8443
+  # Auto-generate a self-signed cert via init container.
+  # Useful with `start` or `start --optimized` behind a proxy (nginx)
+  # where you don't need chain verification on the backend.
+  autoGenerate: false
+  # Path inside container where certs are mounted (used with autoGenerate)
+  certMountPath: /certs
+  # Or provide your own cert via an existing secret:
+  # secret must have keys: tls.crt, tls.key
+  existingCertSecret: ""
+
+proxy:
+  # KC_PROXY_HEADERS: forwarded | xforwarded
+  headers: forwarded
+
+management:
+  port: 9000
+
+# Infinispan / JGroups cluster ports (used when replicaCount > 1)
+cluster:
+  tcpPort: 7600
+  infinispanPort: 7800
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  host: keycloak.local
+  tls: []
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi
+
+readinessProbe:
+  httpGet:
+    path: /health/ready
+    port: 9000
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  failureThreshold: 6
+
+livenessProbe:
+  httpGet:
+    path: /health/live
+    port: 9000
+  initialDelaySeconds: 60
+  periodSeconds: 15
+  failureThreshold: 3
+
+# Extra environment variables passed directly to Keycloak
+extraEnv: []
+# - name: KC_LOG_LEVEL
+#   value: DEBUG

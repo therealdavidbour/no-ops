@@ -1,0 +1,3 @@
+environment: local
+clusterURL: https://kubernetes.default.svc
+namespace: keycloak
