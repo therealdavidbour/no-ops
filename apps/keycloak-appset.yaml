@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: keycloak
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - git:
+        repoURL: https://github.com/your-org/gitops-agent
+        revision: HEAD
+        files:
+          - path: environments/*/config.yaml
+  template:
+    metadata:
+      name: "keycloak-{{ .environment }}"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/your-org/gitops-agent
+        targetRevision: HEAD
+        path: charts/keycloak
+        helm:
+          valueFiles:
+            - "../../environments/{{ .environment }}/values.yaml"
+      destination:
+        server: "{{ .clusterURL }}"
+        namespace: "{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

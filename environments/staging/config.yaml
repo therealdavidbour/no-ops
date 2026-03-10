@@ -1,0 +1,5 @@
+# Register this cluster with ArgoCD:
+#   argocd cluster add <context-name> --name staging
+environment: staging
+clusterURL: https://staging-cluster.example.com
+namespace: keycloak

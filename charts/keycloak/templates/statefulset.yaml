@@ -1,0 +1,153 @@
+{{- $tlsSecretName := "" }}
+{{- if .Values.https.existingCertSecret }}
+  {{- $tlsSecretName = .Values.https.existingCertSecret }}
+{{- else if and .Values.https.enabled .Values.https.autoGenerate }}
+  {{- $tlsSecretName = printf "%s-tls" (include "keycloak.fullname" .) }}
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "keycloak.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "keycloak.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "keycloak.selectorLabels" . | nindent 6 }}
+  serviceName: {{ include "keycloak.fullname" . }}-headless
+  podManagementPolicy: OrderedReady
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        {{- include "keycloak.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: keycloak
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - {{ .Values.command }}
+          env:
+            # Admin credentials
+            - name: KEYCLOAK_ADMIN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "keycloak.secretName" . }}
+                  key: admin-username
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "keycloak.secretName" . }}
+                  key: admin-password
+
+            # HTTP
+            - name: KC_HTTP_ENABLED
+              value: {{ .Values.http.enabled | quote }}
+            - name: KC_HTTP_PORT
+              value: {{ .Values.http.port | quote }}
+
+            # HTTPS
+            - name: KC_HTTPS_PORT
+              value: {{ .Values.https.port | quote }}
+            {{- if $tlsSecretName }}
+            - name: KC_HTTPS_CERTIFICATE_FILE
+              value: /certs/tls.crt
+            - name: KC_HTTPS_CERTIFICATE_KEY_FILE
+              value: /certs/tls.key
+            {{- end }}
+
+            # Proxy — nginx terminates external TLS, Keycloak reads forwarded headers
+            - name: KC_PROXY_HEADERS
+              value: {{ .Values.proxy.headers | quote }}
+
+            # Hostname
+            {{- if .Values.hostname.hostname }}
+            - name: KC_HOSTNAME
+              value: {{ .Values.hostname.hostname | quote }}
+            {{- end }}
+            {{- if .Values.hostname.hostnameAdmin }}
+            - name: KC_HOSTNAME_ADMIN
+              value: {{ .Values.hostname.hostnameAdmin | quote }}
+            {{- end }}
+            - name: KC_HOSTNAME_STRICT
+              value: {{ .Values.hostname.strict | quote }}
+            - name: KC_HOSTNAME_STRICT_BACKCHANNEL
+              value: {{ .Values.hostname.strictBackchannel | quote }}
+
+            # Management interface (health + metrics)
+            - name: KC_HTTP_MANAGEMENT_PORT
+              value: {{ .Values.management.port | quote }}
+
+            # Database
+            {{- if .Values.database.enabled }}
+            - name: KC_DB
+              value: {{ .Values.database.vendor | quote }}
+            - name: KC_DB_URL_HOST
+              value: {{ .Values.database.host | quote }}
+            - name: KC_DB_URL_PORT
+              value: {{ .Values.database.port | quote }}
+            - name: KC_DB_URL_DATABASE
+              value: {{ .Values.database.name | quote }}
+            - name: KC_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default (printf "%s-db" (include "keycloak.fullname" .)) .Values.database.existingSecret }}
+                  key: db-username
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default (printf "%s-db" (include "keycloak.fullname" .)) .Values.database.existingSecret }}
+                  key: db-password
+            {{- end }}
+
+            # Clustering — DNS-based discovery via headless service
+            - name: KC_CACHE_STACK
+              value: kubernetes
+            - name: jgroups.dns.query
+              value: {{ include "keycloak.fullname" . }}-headless.{{ .Release.Namespace }}.svc.cluster.local
+
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+
+          ports:
+            - name: http
+              containerPort: {{ .Values.http.port }}
+              protocol: TCP
+            - name: https
+              containerPort: {{ .Values.https.port }}
+              protocol: TCP
+            - name: management
+              containerPort: {{ .Values.management.port }}
+              protocol: TCP
+            - name: jgroups-tcp
+              containerPort: {{ .Values.cluster.tcpPort }}
+              protocol: TCP
+            - name: infinispan
+              containerPort: {{ .Values.cluster.infinispanPort }}
+              protocol: TCP
+
+          {{- if $tlsSecretName }}
+          volumeMounts:
+            - name: tls-certs
+              mountPath: /certs
+              readOnly: true
+          {{- end }}
+
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+
+      {{- if $tlsSecretName }}
+      volumes:
+        - name: tls-certs
+          secret:
+            secretName: {{ $tlsSecretName }}
+      {{- end }}

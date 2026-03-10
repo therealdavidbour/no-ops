@@ -1,0 +1,30 @@
+command: start-dev
+
+replicaCount: 1
+
+image:
+  tag: "26.1.0"
+
+auth:
+  adminUser: admin
+  adminPassword: admin
+
+http:
+  enabled: true
+
+https:
+  enabled: false
+
+hostname:
+  strict: false
+
+ingress:
+  host: keycloak.local
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi

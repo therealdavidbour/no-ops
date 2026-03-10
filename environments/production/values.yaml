@@ -1,0 +1,48 @@
+command: start
+
+replicaCount: 3
+
+image:
+  tag: "26.1.0"
+
+auth:
+  existingSecret: keycloak-admin-secret
+
+database:
+  enabled: true
+  vendor: postgres
+  host: postgres.keycloak.svc.cluster.local
+  port: 5432
+  name: keycloak
+  existingSecret: keycloak-db-secret
+
+http:
+  enabled: true
+
+https:
+  enabled: true
+  autoGenerate: true
+
+hostname:
+  hostname: keycloak.example.com
+  hostnameAdmin: keycloak-admin.example.com
+  strict: true
+  strictBackchannel: true
+
+proxy:
+  headers: forwarded
+
+ingress:
+  host: keycloak.example.com
+  tls:
+    - secretName: keycloak-production-tls
+      hosts:
+        - keycloak.example.com
+
+resources:
+  requests:
+    cpu: 1
+    memory: 2Gi
+  limits:
+    cpu: 2
+    memory: 4Gi

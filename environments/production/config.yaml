@@ -1,0 +1,5 @@
+# Register this cluster with ArgoCD:
+#   argocd cluster add <context-name> --name production
+environment: production
+clusterURL: https://production-cluster.example.com
+namespace: keycloak
